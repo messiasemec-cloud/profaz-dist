@@ -229,7 +229,11 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;backgrou
     <div class="card">
       <div class="ch" style="display:flex;justify-content:space-between;align-items:center">
         <span>Últimos processos recebidos</span>
-        <button onclick="imprimirUltimosProcessos()" style="font-size:12px;padding:6px 12px;border-radius:8px;border:0.5px solid #c3c2b7;background:#fff;cursor:pointer">🖨 Imprimir PDF</button>
+        <div style="display:flex;gap:8px;align-items:center">
+          <span id="msg-copiar-ultimos" style="font-size:12px;color:#0a8a7a;font-weight:600"></span>
+          <button id="btn-copiar-ultimos" onclick="copiarUltimosProcessos()" style="font-size:12px;padding:6px 12px;border-radius:8px;border:0.5px solid #c3c2b7;background:#fff;cursor:pointer">📋 Copiar todos os processos</button>
+          <button onclick="imprimirUltimosProcessos()" style="font-size:12px;padding:6px 12px;border-radius:8px;border:0.5px solid #c3c2b7;background:#fff;cursor:pointer">🖨 Imprimir PDF</button>
+        </div>
       </div>
       <div class="cb" style="padding:0 20px">
         <div class="timeline" id="timeline">
@@ -973,6 +977,46 @@ function imprimirRelatorioGeral(procuradores, labelPeriodo, filtro) {
   // sem impressão automática aqui — a janela tem botões de copiar
   // (resumo e lista completa) que precisam ficar visíveis; imprimir
   // continua disponível pelo Ctrl+P do navegador quando quiser
+}
+
+// Copia os números de TODOS os processos que passaram pelo procurador
+// (histórico completo, não só os 50 da tela), um por linha, do mais recente
+// para o mais antigo, sem repetir o mesmo número. Compensações ficam de fora.
+function copiarUltimosProcessos() {
+  var vistos = {};
+  var nums = [];
+  historicoAtual.forEach(function(h) {
+    if ((h.tipo || '').trim() === 'Compensação') return;
+    var n = String(h.num_processo || '').trim();
+    if (n && !vistos[n]) { vistos[n] = true; nums.push(n); }
+  });
+  var msg = document.getElementById('msg-copiar-ultimos');
+  function aviso(t) {
+    if (!msg) return;
+    msg.textContent = t;
+    setTimeout(function() { msg.textContent = ''; }, 2500);
+  }
+  if (!nums.length) { aviso('Nenhum processo para copiar'); return; }
+  var texto = nums.join('\n');
+  function fallback() {
+    var ta = document.createElement('textarea');
+    ta.value = texto;
+    ta.style.position = 'fixed';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.select();
+    var ok = false;
+    try { ok = document.execCommand('copy'); } catch (e) {}
+    document.body.removeChild(ta);
+    aviso(ok ? '✓ ' + nums.length + ' processo(s) copiado(s)' : 'Não foi possível copiar');
+  }
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(texto).then(function() {
+      aviso('✓ ' + nums.length + ' processo(s) copiado(s)');
+    }).catch(fallback);
+  } else {
+    fallback();
+  }
 }
 
 function imprimirUltimosProcessos() {
