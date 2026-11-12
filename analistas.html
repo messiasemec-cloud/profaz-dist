@@ -225,9 +225,11 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;backgrou
 
       <button class="btn-conf" id="btn-confirmar-lote" onclick="confirmarLote()" style="display:none;margin-top:10px">Confirmar envio</button>
 
-      <div class="cedat-caixa">
-        <div class="cedat-texto">Nenhum processo dessa lista vai para procurador — encaminhar todo o lote à CEDAT e encerrar por lá.</div>
-        <button class="cedat-btn" id="btn-cedat-lote" onclick="encaminharLoteCedat()">Encaminhar lote à CEDAT</button>
+      <div class="cedat-caixa" style="flex-wrap:wrap">
+        <div class="cedat-texto">Nenhum processo dessa lista vai para procurador — encaminhar todo o lote à CEDAT e encerrar por lá. O lote precisa ser conferido antes do envio.</div>
+        <button class="cedat-btn" id="btn-cedat-lote" onclick="conferirLoteCedat()">Conferir lote para a CEDAT</button>
+        <div id="preview-lote-cedat" style="display:none;width:100%"></div>
+        <button class="cedat-btn" id="btn-cedat-confirmar" onclick="encaminharLoteCedat()" style="display:none">Confirmar envio à CEDAT</button>
       </div>
     </div>
   </div>
@@ -248,6 +250,7 @@ let fluxoProcesso = '';
 let med = 0;
 let loteDestino = null;
 let loteValidos = [];
+let loteCedatValidos = [];
 
 // ==================================================================
 // CLASSIFICAÇÃO POR FASE/SITUAÇÃO (EF) — nomes fictícios A/B/C até
@@ -979,7 +982,16 @@ function selProcLote(idx) {
   atualizarBotaoConferir();
 }
 
+function limparConferenciaLoteCedat() {
+  const pv = document.getElementById('preview-lote-cedat');
+  if (pv) pv.style.display = 'none';
+  const bc = document.getElementById('btn-cedat-confirmar');
+  if (bc) bc.style.display = 'none';
+  loteCedatValidos = [];
+}
+
 function limparConferenciaLote() {
+  limparConferenciaLoteCedat();
   document.getElementById('preview-lote').style.display = 'none';
   document.getElementById('btn-confirmar-lote').style.display = 'none';
   loteValidos = [];
@@ -1001,15 +1013,74 @@ function parseListaLote() {
     .filter(function(s){ return s.length > 0; });
 }
 
-async function encaminharLoteCedat() {
+// Conferência do lote para a CEDAT: usa as mesmas regras da conferência do lote
+// para procurador (EF, em triagem, do próprio analista, sem embargo, sem
+// duplicado). O envio só aceita os números aprovados aqui.
+async function conferirLoteCedat() {
   const numeros = parseListaLote();
-  if (!numeros.length) { showFbLote('Cole ao menos um número de processo antes de encaminhar à CEDAT.', 'err'); return; }
+  if (!numeros.length) { showFbLote('Cole ao menos um número de processo antes de conferir.', 'err'); return; }
   if (numeros.length > 100) { showFbLote('Limite de 100 processos por lote (você colou ' + numeros.length + ').', 'err'); return; }
+
+  const btn = document.getElementById('btn-cedat-lote');
+  btn.disabled = true; btn.textContent = 'Conferindo...';
+  try {
+    const params = new URLSearchParams({
+      acao: 'conferir_lote_triagem',
+      numeros: JSON.stringify(numeros),
+      analista: analista
+    });
+    const r = await fetch(URL_AS + '?' + params);
+    const d = await r.json();
+    if (!d.ok) throw new Error(d.erro);
+
+    loteCedatValidos = d.validos;
+    renderPreviewLoteCedat(d.validos, d.invalidos);
+  } catch(e) {
+    showFbLote('Erro: ' + e.message, 'err');
+  }
+  btn.disabled = false; btn.textContent = 'Conferir lote para a CEDAT';
+}
+
+function renderPreviewLoteCedat(validos, invalidos) {
+  const prev = document.getElementById('preview-lote-cedat');
+  let html = '';
+  if (validos.length) {
+    html += '<div class="resultado rok" style="display:block;margin:10px 0">' +
+      '✓ <strong>' + validos.length + ' processo(s) prontos</strong> para encaminhar à <strong>CEDAT</strong>:' +
+      '<div style="margin-top:6px;font-family:monospace;font-size:12px;color:#1a1a1a">' + validos.join(', ') + '</div>' +
+    '</div>';
+  }
+  if (invalidos.length) {
+    html += '<div class="resultado rwar" style="display:block;margin:10px 0">' +
+      '⚠ <strong>' + invalidos.length + ' processo(s) com problema</strong> — não serão enviados:' +
+      '<ul style="margin:6px 0 0 18px;padding:0;color:#1a1a1a">' +
+        invalidos.map(function(i){ return '<li><strong>' + i.num + '</strong> — ' + i.motivo + '</li>'; }).join('') +
+      '</ul>' +
+    '</div>';
+  }
+  prev.innerHTML = html;
+  prev.style.display = 'block';
+
+  const bc = document.getElementById('btn-cedat-confirmar');
+  if (validos.length) {
+    bc.style.display = 'inline-block';
+    bc.textContent = 'Confirmar envio dos ' + validos.length + ' à CEDAT';
+  } else {
+    bc.style.display = 'none';
+  }
+}
+
+async function encaminharLoteCedat() {
+  if (!loteCedatValidos.length) {
+    showFbLote('Confira o lote antes de encaminhar à CEDAT.', 'err');
+    return;
+  }
+  const numeros = loteCedatValidos.slice();
 
   const confirma = confirm('Confirma que esses ' + numeros.length + ' processo(s) vão para a CEDAT e NÃO vão para nenhum procurador? Essa ação encerra todos eles aqui no PROFAZ.');
   if (!confirma) return;
 
-  const btn = document.getElementById('btn-cedat-lote');
+  const btn = document.getElementById('btn-cedat-confirmar');
   btn.disabled = true; btn.textContent = 'Encaminhando...';
   try {
     const params = new URLSearchParams({
@@ -1025,13 +1096,15 @@ async function encaminharLoteCedat() {
     document.getElementById('inp-lote').value = '';
     document.getElementById('preview-lote').style.display = 'none';
     document.getElementById('btn-confirmar-lote').style.display = 'none';
+    limparConferenciaLoteCedat();
     loteValidos = [];
     loteDestino = null;
     document.querySelectorAll('#proc-ops-lote .pop').forEach(function(e){e.classList.remove('sel');});
+    carregarProcs();
   } catch(e) {
     showFbLote('Erro: ' + e.message, 'err');
   }
-  btn.disabled = false; btn.textContent = 'Encaminhar lote à CEDAT';
+  btn.disabled = false;
 }
 
 async function conferirLote() {
