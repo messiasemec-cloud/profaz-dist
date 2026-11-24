@@ -419,7 +419,7 @@ async function carregarTendencia() {
 }
 
 function renderTendencia(dias, semanas) {
-  const W = 760, H = 240, padL = 30, padB = 40, padT = 10;
+  const W = 760, H = 258, padL = 30, padB = 58, padT = 10;
   const larguraUtil = W - padL - 10;
   const alturaUtil = H - padT - padB;
   const n = dias.length;
@@ -458,12 +458,13 @@ function renderTendencia(dias, semanas) {
   semanas.forEach(s => {
     const centroX = padL + passo * (acumulado + s.qtdDias / 2);
     svg += '<text x="' + centroX + '" y="' + (H - padB + 28) + '" font-size="10" fill="#52514e" text-anchor="middle" font-weight="500">' + s.label + '</text>';
+    svg += '<text x="' + centroX + '" y="' + (H - padB + 42) + '" font-size="10" fill="' + cor + '" text-anchor="middle" font-weight="700">' + (s.total || 0) + ' processo' + ((s.total || 0) === 1 ? '' : 's') + '</text>';
     acumulado += s.qtdDias;
   });
 
   svg += '</svg>';
   svg += '<div style="display:flex;gap:16px;margin-top:8px;font-size:11px;color:#898781">' +
-    '<span><span style="display:inline-block;width:10px;height:10px;background:' + cor + ';border-radius:2px;margin-right:4px;vertical-align:middle"></span>Processos no dia</span>' +
+    '<span><span style="display:inline-block;width:10px;height:10px;background:' + cor + ';border-radius:2px;margin-right:4px;vertical-align:middle"></span>' + (nucleoTendenciaAtivo === 'Conhecimento' ? 'Processos no dia (novos, redistribuídos, preventos e temporários)' : 'Processos no dia') + '</span>' +
   '</div>';
 
   document.getElementById('grafico-tendencia').innerHTML = svg;
