@@ -74,6 +74,8 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;backgrou
 .bfer{background:#e8eef5;color:#1a3a5c}
 .bprefer{background:#faeeda;color:#8a5a00;border:1px solid #eda100}
 .blic{background:#f3eef9;color:#4a3aa7}
+.bsob{background:#fff4dc;color:#8a5a00}
+.nota-sob{margin-top:10px;padding:9px 12px;border-radius:8px;background:#fff4dc;border:0.5px solid #f0d58a;color:#6b4a00;font-size:12px;line-height:1.45}
 .batest{background:#fbe4e8;color:#a6334c}
 .btn-conf{width:100%;padding:12px;background:#0a8a7a;color:#fff;border:none;border-radius:8px;font-size:15px;font-weight:500;cursor:pointer;margin-top:16px;transition:background .15s}
 .btn-conf:hover{background:#076b5e}
@@ -158,6 +160,7 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;backgrou
         <div id="sec-procs" style="display:none">
           <div style="font-size:12px;color:#898781;font-weight:500;margin-bottom:6px;text-transform:uppercase;letter-spacing:.04em">Destinatário *</div>
           <div class="proc-ops" id="proc-ops"></div>
+          <div class="nota-sob" id="nota-sob-ind" style="display:none"><strong>Sob demanda:</strong> procurador em função de chefia, fora do rodízio. Não é "o próximo" e o acervo dele não conta para o equilíbrio. Só escolha este nome quando ele tiver pedido processos e isso estiver combinado com ele.</div>
           <button class="btn-conf" id="btn-conf" onclick="confirmar()" disabled>Confirmar encaminhamento</button>
 
           <div class="cedat-caixa">
@@ -218,6 +221,7 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;backgrou
 
       <div style="font-size:12px;color:#898781;font-weight:500;margin:12px 0 6px;text-transform:uppercase;letter-spacing:.04em">Destinatário *</div>
       <div class="proc-ops" id="proc-ops-lote"></div>
+      <div class="nota-sob" id="nota-sob-lote" style="display:none"><strong>Sob demanda:</strong> procurador em função de chefia, fora do rodízio. Não é "o próximo" e o acervo dele não conta para o equilíbrio. Só escolha este nome quando ele tiver pedido processos e isso estiver combinado com ele.</div>
 
       <button class="btn-buscar" id="btn-conferir-lote" onclick="conferirLote()" style="margin-top:14px" disabled>Conferir lote</button>
 
@@ -732,7 +736,7 @@ async function buscar() {
   }
 
   try {
-    const r = await fetch(URL_AS + '?acao=buscar_processo&num=' + encodeURIComponent(num));
+    const r = await fetch(URL_AS + '?acao=buscar_processo&num=' + encodeURIComponent(num) + '&_=' + Date.now(), {cache:'no-store'});
     const d = await r.json();
     if (!d.ok) throw new Error(d.erro);
 
@@ -771,7 +775,23 @@ async function buscar() {
   btn.textContent = '🔍 Buscar'; btn.disabled = false;
 }
 
+function mostrarNotaSob(id) {
+  const el = document.getElementById(id);
+  if (el) el.style.display = procs.some(sobDemanda) ? 'block' : 'none';
+}
+
+function sobDemanda(p) { return p.status === 'Chefia (sob demanda)'; }
+
+function htmlProcSobDemanda(p, idx, atributo, handler) {
+  return '<div class="pop" ' + atributo + '="' + idx + '" onclick="' + handler + '(' + idx + ')">' +
+    '<div class="pop-nome">' + p.nome + '</div>' +
+    '<div class="pop-ac">' + p.acervo + ' processos</div>' +
+    '<span class="badge bsob" title="Fora do rod\u00edzio. S\u00f3 recebe quando solicita e os analistas combinam com ele.">Sob demanda</span>' +
+  '</div>';
+}
+
 function renderProcs() {
+  mostrarNotaSob('nota-sob-ind');
   const lista = procs.slice().sort(function(a,b){
     if (a.ativo !== b.ativo) return b.ativo - a.ativo;
     return a.acervo - b.acervo;
@@ -781,6 +801,7 @@ function renderProcs() {
     const idx = procs.indexOf(p);
     const ratio = med > 0 ? p.acervo/med : 1;
     const isPrimeiroAtivo = p.ativo && ativos.length > 0 && ativos[0].nome === p.nome;
+    if (!p.ativo && sobDemanda(p)) return htmlProcSobDemanda(p, idx, 'data-idx', 'selProc');
     if (!p.ativo) {
       const info = infoFerias(p);
       return '<div class="pop" style="opacity:.5;cursor:not-allowed;background:#f8f7f5;pointer-events:none">' +
@@ -944,6 +965,7 @@ function showFbLote(msg, tipo) {
 }
 
 function renderProcsLote() {
+  mostrarNotaSob('nota-sob-lote');
   const lista = procs.slice().sort(function(a,b){
     if (a.ativo !== b.ativo) return b.ativo - a.ativo;
     return a.acervo - b.acervo;
@@ -953,6 +975,7 @@ function renderProcsLote() {
     const idx = procs.indexOf(p);
     const ratio = med > 0 ? p.acervo/med : 1;
     const isPrimeiroAtivo = p.ativo && ativos.length > 0 && ativos[0].nome === p.nome;
+    if (!p.ativo && sobDemanda(p)) return htmlProcSobDemanda(p, idx, 'data-idx-lote', 'selProcLote');
     if (!p.ativo) {
       const info = infoFerias(p);
       return '<div class="pop" style="opacity:.5;cursor:not-allowed;background:#f8f7f5;pointer-events:none">' +

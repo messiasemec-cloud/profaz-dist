@@ -82,11 +82,13 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;backgrou
 .bfer{background:#e8eef5;color:#1a3a5c}
 .bprefer{background:#faeeda;color:#8a5a00;border:1px solid #eda100}
 .blic{background:#f3eef9;color:#4a3aa7}
+.bsob{background:#fff4dc;color:#8a5a00}
 .batest{background:#fbe4e8;color:#a6334c}
 .sbtn-ativo{color:#1baf7a}
 .sbtn-ferias{color:#1a3a5c}
 .sbtn-prefer{color:#8a5a00}
 .sbtn-licenca{color:#4a3aa7}
+.sbtn-sob{color:#8a5a00}
 .sbtn-atestado{color:#a6334c}
 .bsm{font-size:12px;padding:5px 12px;border:0.5px solid #c3c2b7;border-radius:6px;background:#fff;cursor:pointer}
 
@@ -320,6 +322,9 @@ function infoFerias(p) {
   if (p.status === 'Atestado') {
     const ret = p.retorno ? ' - até ' + fmtData(p.retorno) : '';
     return { texto: 'Atestado' + ret, classe: 'batest', tooltip: '' };
+  }
+  if (p.status === 'Chefia (sob demanda)') {
+    return { texto: 'Sob demanda', classe: 'bsob', tooltip: 'Chefia: fora do rodízio, mas os analistas podem enviar quando ele pedir processos.' };
   }
   if (p.status !== 'Férias') {
     return { texto: p.status, classe: 'blic', tooltip: '' };
@@ -907,7 +912,7 @@ function renderRow(p, i, cols, maxAc, ativos, media) {
   else if (ratio < 0.8)        { badge = 'Abaixo';    bcls = 'bbaixo'; }
   else                          { badge = 'OK';         bcls = 'bok'; }
 
-  const MAPA_SBTN = { bfer: 'sbtn-ferias', bprefer: 'sbtn-prefer', blic: 'sbtn-licenca', batest: 'sbtn-atestado' };
+  const MAPA_SBTN = { bfer: 'sbtn-ferias', bprefer: 'sbtn-prefer', blic: 'sbtn-licenca', bsob: 'sbtn-sob', batest: 'sbtn-atestado' };
   const infoStatus = !p.ativo ? infoFerias(p) : null;
   const scls = infoStatus ? (MAPA_SBTN[infoStatus.classe] || 'sbtn-ativo') : 'sbtn-ativo';
   const statusTxt = infoStatus && infoStatus.texto.startsWith('Pré-férias') ? 'Pré-férias' : p.status;
@@ -978,7 +983,7 @@ function renderOps(nucleo) {
       const info = infoFerias(p);
       return `<div class="pop pop-inativo">
         <div class="pop-nome" style="color:#898781">${p.nome}</div>
-        <div class="pop-ac">${p.nucleo==='Analista' ? p.mes + ' triados no mês' : p.acervo + ' processos'}</div>
+        <div class="pop-ac">${p.nucleo==='Analista' ? 'acervo ' + p.acervo + ' · ' + p.mes + ' no mês' : p.acervo + ' processos'}</div>
         <span class="badge ${info.classe}" style="margin-top:3px;font-size:10px"${info.tooltip?` title="${info.tooltip.replace(/"/g,'&quot;')}"`:''}>${info.texto}</span>
       </div>`;
     }
@@ -995,7 +1000,7 @@ function renderOps(nucleo) {
     const emModoTemporario = document.getElementById('inp-tipo').value === 'Tramitação temporária';
     const numExibido = emModoTemporario
       ? `${p.temporarios_recebidos || 0} temporário(s) recebido(s)`
-      : (p.nucleo === 'Analista' ? `${p.mes} triados no mês` : `${p.acervo} processos`);
+      : (p.nucleo === 'Analista' ? `acervo ${p.acervo} · ${p.mes} no mês` : `${p.acervo} processos`);
     return `<div class="pop" data-idx="${idx}" onclick="selProcNome('${p.nome.replace(/'/g,"\\'")}')">
       <div class="pop-nome">${p.nome}${analLabel}</div>
       <div class="pop-ac">${numExibido}</div>
@@ -1142,6 +1147,7 @@ function abrirMenuStatus(idx, btn) {
   if (p.status !== 'Férias')  opts.push({label:'🏖 Férias', fn:() => {fecharMenu(menu);modalFerias(idx);}});
   if (p.status !== 'Atestado') opts.push({label:'🩺 Atestado', fn:() => {fecharMenu(menu);modalAtestado(idx);}});
   if (p.status !== 'Licença') opts.push({label:'📋 Licença',fn:() => {fecharMenu(menu);confirmarLicenca(idx);}});
+  if (p.nucleo === 'EF' && p.status !== 'Chefia (sob demanda)') opts.push({label:'🎖 Chefia (sob demanda)',fn:() => {fecharMenu(menu);confirmarChefia(idx);}});
   opts.forEach(o => {
     const div = document.createElement('div');
     div.style.cssText = 'padding:9px 14px;font-size:13px;cursor:pointer';
@@ -1240,6 +1246,14 @@ function confirmarLicenca(idx) {
   const m = criarModal('#4a3aa7','📋 Licença',p.nome,
     `<strong>${p.nome}</strong> sairá da esteira. Retorno será manual, sem prazo definido.`,
     'Confirmar', () => salvarStatus(p.nome,'Licença',''));
+  document.body.appendChild(m);
+}
+
+function confirmarChefia(idx) {
+  const p = procs[idx];
+  const m = criarModal('#8a5a00','🎖 Chefia (sob demanda)',p.nome,
+    `<strong>${p.nome}</strong> sai do rodízio, mas continua selecionável na tela Analistas (marcado como "Sob demanda"), para quando pedir processos. Só vale para o EF; no Conhecimento use Licença. Para voltar ao rodízio, mude para Ativo.`,
+    'Confirmar', () => salvarStatus(p.nome,'Chefia (sob demanda)',''));
   document.body.appendChild(m);
 }
 
@@ -1439,7 +1453,7 @@ async function buscarProcesso() {
   titularPerdidoEmbargo = '';
 
   try {
-    const r = await fetch(URL_AS + '?acao=buscar_processo&num=' + encodeURIComponent(num));
+    const r = await fetch(URL_AS + '?acao=buscar_processo&num=' + encodeURIComponent(num) + '&_=' + Date.now(), {cache:'no-store'});
     const d = await r.json();
     if (!d.ok) throw new Error(d.erro);
 
@@ -1795,6 +1809,20 @@ async function distribuir() {
         pAtualizado.acervo = (pAtualizado.acervo || 0) + 1;
         pAtualizado.semana = (pAtualizado.semana || 0) + 1;
         pAtualizado.mes    = (pAtualizado.mes    || 0) + 1;
+        renderAcervo();
+      }
+    }
+
+    // Triagem também precisa de atualização otimista: o analista que acabou de
+    // receber sobe 1 no acervo e vira o "último", senão a fila continua
+    // mostrando ele como próximo até o carregar() voltar do servidor.
+    if (etapa === 'triagem') {
+      const pAn = procs.find(p => p.nome === procSel);
+      if (pAn && pAn.nucleo === 'Analista') {
+        pAn.acervo = (pAn.acervo || 0) + 1;
+        pAn.semana = (pAn.semana || 0) + 1;
+        pAn.mes    = (pAn.mes    || 0) + 1;
+        ultimoAnalista = pAn.nome;
         renderAcervo();
       }
     }
