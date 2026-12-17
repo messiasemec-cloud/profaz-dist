@@ -160,7 +160,7 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;backgrou
         <div id="sec-procs" style="display:none">
           <div style="font-size:12px;color:#898781;font-weight:500;margin-bottom:6px;text-transform:uppercase;letter-spacing:.04em">Destinatário *</div>
           <div class="proc-ops" id="proc-ops"></div>
-          <div class="nota-sob" id="nota-sob-ind" style="display:none"><strong>Sob demanda:</strong> procurador em função de chefia, fora do rodízio. Não é "o próximo" e o acervo dele não conta para o equilíbrio. Só escolha este nome quando ele tiver pedido processos e isso estiver combinado com ele.</div>
+          <div class="nota-sob" id="nota-sob-ind" style="display:none"><strong>Chefia:</strong> procurador em função de chefia, fora do rodízio, que só recebe sob demanda. Não é "o próximo" e o acervo dele não conta para o equilíbrio. Só escolha este nome quando ele tiver pedido processos e isso estiver combinado com ele.</div>
           <button class="btn-conf" id="btn-conf" onclick="confirmar()" disabled>Confirmar encaminhamento</button>
 
           <div class="cedat-caixa">
@@ -221,7 +221,7 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;backgrou
 
       <div style="font-size:12px;color:#898781;font-weight:500;margin:12px 0 6px;text-transform:uppercase;letter-spacing:.04em">Destinatário *</div>
       <div class="proc-ops" id="proc-ops-lote"></div>
-      <div class="nota-sob" id="nota-sob-lote" style="display:none"><strong>Sob demanda:</strong> procurador em função de chefia, fora do rodízio. Não é "o próximo" e o acervo dele não conta para o equilíbrio. Só escolha este nome quando ele tiver pedido processos e isso estiver combinado com ele.</div>
+      <div class="nota-sob" id="nota-sob-lote" style="display:none"><strong>Chefia:</strong> procurador em função de chefia, fora do rodízio, que só recebe sob demanda. Não é "o próximo" e o acervo dele não conta para o equilíbrio. Só escolha este nome quando ele tiver pedido processos e isso estiver combinado com ele.</div>
 
       <button class="btn-buscar" id="btn-conferir-lote" onclick="conferirLote()" style="margin-top:14px" disabled>Conferir lote</button>
 
@@ -786,7 +786,7 @@ function htmlProcSobDemanda(p, idx, atributo, handler) {
   return '<div class="pop" ' + atributo + '="' + idx + '" onclick="' + handler + '(' + idx + ')">' +
     '<div class="pop-nome">' + p.nome + '</div>' +
     '<div class="pop-ac">' + p.acervo + ' processos</div>' +
-    '<span class="badge bsob" title="Fora do rod\u00edzio. S\u00f3 recebe quando solicita e os analistas combinam com ele.">Sob demanda</span>' +
+    '<span class="badge bsob" title="Fora do rod\u00edzio. S\u00f3 recebe quando solicita e os analistas combinam com ele.">Chefia</span>' +
   '</div>';
 }
 

@@ -324,7 +324,7 @@ function infoFerias(p) {
     return { texto: 'Atestado' + ret, classe: 'batest', tooltip: '' };
   }
   if (p.status === 'Chefia (sob demanda)') {
-    return { texto: 'Sob demanda', classe: 'bsob', tooltip: 'Chefia: fora do rodízio, mas os analistas podem enviar quando ele pedir processos.' };
+    return { texto: 'Chefia', classe: 'bsob', tooltip: 'Chefia: fora do rodízio, mas os analistas podem enviar quando ele pedir processos.' };
   }
   if (p.status !== 'Férias') {
     return { texto: p.status, classe: 'blic', tooltip: '' };
@@ -1252,7 +1252,7 @@ function confirmarLicenca(idx) {
 function confirmarChefia(idx) {
   const p = procs[idx];
   const m = criarModal('#8a5a00','🎖 Chefia (sob demanda)',p.nome,
-    `<strong>${p.nome}</strong> sai do rodízio, mas continua selecionável na tela Analistas (marcado como "Sob demanda"), para quando pedir processos. Só vale para o EF; no Conhecimento use Licença. Para voltar ao rodízio, mude para Ativo.`,
+    `<strong>${p.nome}</strong> sai do rodízio, mas continua selecionável na tela Analistas (marcado como "Chefia"), para quando pedir processos. Só vale para o EF; no Conhecimento use Licença. Para voltar ao rodízio, mude para Ativo.`,
     'Confirmar', () => salvarStatus(p.nome,'Chefia (sob demanda)',''));
   document.body.appendChild(m);
 }
