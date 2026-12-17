@@ -323,8 +323,11 @@ function infoFerias(p) {
     const ret = p.retorno ? ' - até ' + fmtData(p.retorno) : '';
     return { texto: 'Atestado' + ret, classe: 'batest', tooltip: '' };
   }
+  if (p.status === 'Chefia (recebe preventos)') {
+    return { texto: 'Chefia · só preventos', classe: 'bsob', tooltip: 'Chefia: fora do rodízio de novos, mas ainda recebe preventos (juntadas) do seu acervo, para compensar o acervo com os demais.' };
+  }
   if (p.status === 'Chefia (sob demanda)') {
-    return { texto: 'Chefia', classe: 'bsob', tooltip: 'Chefia: fora do rodízio, mas os analistas podem enviar quando ele pedir processos.' };
+    return { texto: 'Chefia', classe: 'bsob', tooltip: 'Chefia: fora do rodízio. No EF, os analistas ainda podem enviar quando ele pedir processos.' };
   }
   if (p.status !== 'Férias') {
     return { texto: p.status, classe: 'blic', tooltip: '' };
@@ -979,7 +982,7 @@ function renderOps(nucleo) {
   const ativosNucleo = lista.filter(p => p.ativo);
   document.getElementById('proc-ops').innerHTML = lista.map(p => {
     const idx = procs.indexOf(p);
-    if (!p.ativo) {
+    if (!p.ativo && !(chefiaRecebePrevento(p) && titularAtual === p.nome)) {
       const info = infoFerias(p);
       return `<div class="pop pop-inativo">
         <div class="pop-nome" style="color:#898781">${p.nome}</div>
@@ -993,6 +996,7 @@ function renderOps(nucleo) {
     if (iFirst)           { bcls = 'bprox'; btxt = '← próximo'; }
     else if (ratio > 1.2) { bcls = 'balto'; btxt = 'Acima'; }
     else if (ratio < 0.8) { bcls = 'bbaixo'; btxt = 'Abaixo'; }
+    if (chefiaRecebePrevento(p)) { bcls = 'bprox'; btxt = '← titular (prevento)'; }
     const analLabel = p.nucleo === 'Analista' ? ' <span style="font-size:10px;color:#0a8a7a">(analista)</span>' : '';
     // Em modo Tramitação temporária, o número mostrado precisa ser o mesmo
     // que decide a ordem (temporarios_recebidos) — senão a fila mostra uma
@@ -1147,7 +1151,8 @@ function abrirMenuStatus(idx, btn) {
   if (p.status !== 'Férias')  opts.push({label:'🏖 Férias', fn:() => {fecharMenu(menu);modalFerias(idx);}});
   if (p.status !== 'Atestado') opts.push({label:'🩺 Atestado', fn:() => {fecharMenu(menu);modalAtestado(idx);}});
   if (p.status !== 'Licença') opts.push({label:'📋 Licença',fn:() => {fecharMenu(menu);confirmarLicenca(idx);}});
-  if (p.nucleo === 'EF' && p.status !== 'Chefia (sob demanda)') opts.push({label:'🎖 Chefia (sob demanda)',fn:() => {fecharMenu(menu);confirmarChefia(idx);}});
+  if (p.status !== 'Chefia (recebe preventos)') opts.push({label:'🎖 Chefia · só preventos',fn:() => {fecharMenu(menu);confirmarChefiaPreventos(idx);}});
+  if (p.status !== 'Chefia (sob demanda)') opts.push({label:'🎖 Chefia',fn:() => {fecharMenu(menu);confirmarChefia(idx);}});
   opts.forEach(o => {
     const div = document.createElement('div');
     div.style.cssText = 'padding:9px 14px;font-size:13px;cursor:pointer';
@@ -1251,9 +1256,20 @@ function confirmarLicenca(idx) {
 
 function confirmarChefia(idx) {
   const p = procs[idx];
-  const m = criarModal('#8a5a00','🎖 Chefia (sob demanda)',p.nome,
-    `<strong>${p.nome}</strong> sai do rodízio, mas continua selecionável na tela Analistas (marcado como "Chefia"), para quando pedir processos. Só vale para o EF; no Conhecimento use Licença. Para voltar ao rodízio, mude para Ativo.`,
+  const extra = p.nucleo === 'EF'
+    ? ' Continua selecionável na tela Analistas (marcado como "Chefia"), para quando pedir processos.'
+    : ' Não recebe processos dos distribuidores enquanto estiver na chefia.';
+  const m = criarModal('#8a5a00','🎖 Chefia',p.nome,
+    `<strong>${p.nome}</strong> sai do rodízio por estar em função de chefia.${extra} Para voltar ao rodízio, mude para Ativo.`,
     'Confirmar', () => salvarStatus(p.nome,'Chefia (sob demanda)',''));
+  document.body.appendChild(m);
+}
+
+function confirmarChefiaPreventos(idx) {
+  const p = procs[idx];
+  const m = criarModal('#8a5a00','🎖 Chefia · só preventos',p.nome,
+    `<strong>${p.nome}</strong> sai do rodízio de processos novos (para compensar o acervo com os demais), mas <strong>continua recebendo preventos</strong> dos processos que já são dele. Quando o acervo estiver compensado, mude para <strong>Chefia</strong> (não recebe nada) ou Ativo.`,
+    'Confirmar', () => salvarStatus(p.nome,'Chefia (recebe preventos)',''));
   document.body.appendChild(m);
 }
 
@@ -1298,9 +1314,14 @@ function selTab(idx) {
 // usada só internamente (auto-seleção logo após calcular a posição na
 // lista recém-carregada, sem intervalo de tempo — segura por índice).
 // Cliques do usuário usam selProcNome, que busca por nome.
+// Chefia que ainda recebe preventos (compensação de acervo): fora do rodízio,
+// mas quando o processo tem titular nessa condição, ele pode ser selecionado.
+function chefiaRecebePrevento(p) { return !!p && p.status === 'Chefia (recebe preventos)'; }
+function podeSelecionar(p) { return !!p && (p.ativo || (chefiaRecebePrevento(p) && titularAtual === p.nome)); }
+
 function selProcIdx(idx) {
   const p = procs[idx];
-  if (p && p.ativo) selProcNome(p.nome);
+  if (podeSelecionar(p)) selProcNome(p.nome);
 }
 
 function selProcNome(nome) {
@@ -1309,7 +1330,7 @@ function selProcNome(nome) {
   // garante que a pessoa clicada é sempre quem estava visualmente ali,
   // nunca outra pessoa que passou a ocupar aquela posição por acaso.
   const p = procs.find(x => x.nome === nome);
-  if (!p || !p.ativo) {
+  if (!podeSelecionar(p)) {
     // a pessoa que estava ali não existe mais na lista atual (ficou
     // inativa, ou a lista mudou) — avisa em vez de selecionar errado
     const box = document.getElementById('resultado');
@@ -1641,7 +1662,7 @@ async function buscarProcesso() {
           const idxTit = procs.findIndex(p => p.nome === d.titular);
           const procTit = idxTit >= 0 ? procs[idxTit] : null;
           const nucleoTit = (procTit && procTit.nucleo) || d.nucleo;
-          const titularIndisponivel = procTit && !procTit.ativo; // férias ou licença
+          const titularIndisponivel = procTit && !procTit.ativo && !chefiaRecebePrevento(procTit); // férias ou licença (Chefia que recebe preventos conta como disponível)
 
           document.getElementById('fg-motivo').style.display = 'none';
 
